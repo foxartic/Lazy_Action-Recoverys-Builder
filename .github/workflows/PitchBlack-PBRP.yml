@@ -187,6 +187,20 @@ jobs:
         cp "${{ inputs.DEVICE_PATH }}/zImage" "$P_OUT/kernel"
         ls -l "$P_OUT/kernel"
         sha256sum "$P_OUT/kernel"
+        # build/make's recovery text-res rule depends on
+        # $(HOST_OUT_EXECUTABLES)/zopflipng, but zopflipng is only a Soong host
+        # module, so the recoveryimage graph has no rule for that path and ninja
+        # aborts with "missing and no known rule to make it". Build the module
+        # explicitly and expose it on the legacy host bin path (a no-op when
+        # out/host/linux-x86 is already the Soong symlink farm).
+        mka zopflipng -j$(nproc --all)
+        ZOPFLI_BIN=$(find out/soong/host out/host -type f -name zopflipng 2>/dev/null | head -1)
+        test -n "$ZOPFLI_BIN"
+        mkdir -p out/host/linux-x86/bin
+        if [ ! -e out/host/linux-x86/bin/zopflipng ]; then
+          cp "$ZOPFLI_BIN" out/host/linux-x86/bin/zopflipng
+        fi
+        sha256sum out/host/linux-x86/bin/zopflipng
         mka ${{ inputs.BUILD_TARGET }} -j$(nproc --all)
 
     - name: Verify output
