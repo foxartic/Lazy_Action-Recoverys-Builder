@@ -94,11 +94,15 @@ jobs:
           gperf imagemagick lib32readline-dev lib32z1-dev libelf-dev liblz4-tool \
           libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool \
           squashfs-tools xsltproc zip zlib1g-dev python3 python-is-python3 \
-          openjdk-11-jdk-headless
+          python2 openjdk-11-jdk-headless
         # Optional packages that are not available on every Ubuntu release.
         sudo apt-get install -y libncurses5 libncurses5-dev lib32ncurses5-dev || true
         gcc --version | head -1
         java -version 2>&1 | head -1
+        # PBRP's lunch always runs vendor/pb/build/tools/roomservice.py, which
+        # has a python2 shebang and uses py2-only APIs (file(), urllib2).
+        # python-is-python3 still provides "python" for the A11 build scripts.
+        python2 --version 2>&1
 
     - name: Install Git-Repo
       run: |
