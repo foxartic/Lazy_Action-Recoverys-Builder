@@ -144,6 +144,22 @@ jobs:
         fi
         grep -n -- '--exclude=/root/vendor' build/make/core/Makefile || true
 
+    - name: Patch legacy OUT usage
+      run: |
+        cd android-recovery
+        # Legacy TWRP trees reference $(OUT) in TW_RECOVERY_ADDITIONAL_RELINK_FILES.
+        # This build system marks OUT obsolete (it errors when referenced, and
+        # envsetup's setpaths() also exports it), so switch to PRODUCT_OUT and
+        # neutralise the export line whatever its indentation.
+        sed -i 's@\$(OUT)/@$(PRODUCT_OUT)/@g' "${{ inputs.DEVICE_PATH }}/BoardConfig.mk"
+        grep -n 'PRODUCT_OUT' "${{ inputs.DEVICE_PATH }}/BoardConfig.mk" || true
+        for f in build/make/envsetup.sh build/envsetup.sh; do
+          if [ -f "$f" ]; then
+            sed -i -E 's@^[[:space:]]*export OUT=.*$@export OUT=@' "$f"
+          fi
+        done
+        grep -rn 'export OUT' build/make/envsetup.sh build/envsetup.sh || true
+
     - name: Prepare PBRP device database
       run: |
         curl -sL https://raw.githubusercontent.com/PitchBlackRecoveryProject/vendor_utils/pb/pb_devices.json \
@@ -159,26 +175,38 @@ jobs:
         export SOONG_ALLOW_MISSING_DEPENDENCIES=true
         set -e
         lunch ${{ inputs.MAKEFILE_NAME }}-eng
-        OUT="out/target/product/${{ inputs.DEVICE_NAME }}"
+        unset OUT
+        P_OUT="out/target/product/${{ inputs.DEVICE_NAME }}"
         # BoardConfig leaves BOARD_KERNEL_IMAGE_NAME empty and the tree ships a
         # prebuilt zImage; stage it before ninja so the boot image rule finds it.
-        mkdir -p "$OUT"
-        cp "${{ inputs.DEVICE_PATH }}/zImage" "$OUT/kernel"
-        ls -l "$OUT/kernel"
-        sha256sum "$OUT/kernel"
-        mka adbd ${{ inputs.BUILD_TARGET }} -j$(nproc --all)
+        mkdir -p "$P_OUT"
+        cp "${{ inputs.DEVICE_PATH }}/zImage" "$P_OUT/kernel"
+        ls -l "$P_OUT/kernel"
+        sha256sum "$P_OUT/kernel"
+        mka ${{ inputs.BUILD_TARGET }} -j$(nproc --all)
 
     - name: Verify output
       run: |
         cd android-recovery
-        OUT="out/target/product/${{ inputs.DEVICE_NAME }}"
-        ls -la "$OUT"/*.img "$OUT"/PBRP*.zip "$OUT"/ramdisk-recovery.* 2>/dev/null || true
+        P_OUT="out/target/product/${{ inputs.DEVICE_NAME }}"
+        PART_SIZE=33554432
+        ls -la "$P_OUT"/*.img "$P_OUT"/PBRP*.zip "$P_OUT"/ramdisk-recovery.* 2>/dev/null || true
         for f in recovery boot vendor_boot; do
-          if [ -s "$OUT/$f.img" ]; then
-            echo "FOUND $OUT/$f.img"
-            stat -c '%n %s bytes' "$OUT/$f.img"
-            sha256sum "$OUT/$f.img"
+          if [ -s "$P_OUT/$f.img" ]; then
+            echo "FOUND $P_OUT/$f.img"
+            SIZE=$(stat -c %s "$P_OUT/$f.img")
+            stat -c '%n %s bytes' "$P_OUT/$f.img"
+            sha256sum "$P_OUT/$f.img"
             echo "BUILD_TARGET_NAME=$f" >> $GITHUB_ENV
+            if [ "$f" = "recovery" ]; then
+              echo "recovery partition is $PART_SIZE bytes; image is $SIZE bytes"
+              if [ "$SIZE" -gt "$PART_SIZE" ]; then
+                echo "ERROR: recovery.img exceeds the real 32 MiB recovery partition and cannot be flashed"
+                echo "IMAGE_TOO_LARGE=1" >> $GITHUB_ENV
+              else
+                echo "OK: image fits ($((PART_SIZE - SIZE)) bytes headroom)"
+              fi
+            fi
             break
           fi
         done
