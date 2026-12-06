@@ -187,20 +187,17 @@ jobs:
         cp "${{ inputs.DEVICE_PATH }}/zImage" "$P_OUT/kernel"
         ls -l "$P_OUT/kernel"
         sha256sum "$P_OUT/kernel"
-        # build/make's recovery text-res rule depends on
-        # $(HOST_OUT_EXECUTABLES)/zopflipng, but zopflipng is only a Soong host
-        # module, so the recoveryimage graph has no rule for that path and ninja
-        # aborts with "missing and no known rule to make it". Build the module
-        # explicitly and expose it on the legacy host bin path (a no-op when
-        # out/host/linux-x86 is already the Soong symlink farm).
-        mka zopflipng -j$(nproc --all)
-        ZOPFLI_BIN=$(find out/soong/host out/host -type f -name zopflipng 2>/dev/null | head -1)
-        test -n "$ZOPFLI_BIN"
-        mkdir -p out/host/linux-x86/bin
-        if [ ! -e out/host/linux-x86/bin/zopflipng ]; then
-          cp "$ZOPFLI_BIN" out/host/linux-x86/bin/zopflipng
-        fi
-        sha256sum out/host/linux-x86/bin/zopflipng
+        # build/make's recovery text-res rule hard-depends on
+        # $(HOST_OUT_EXECUTABLES)/zopflipng, but that host module is not a
+        # target in the recovery (packaging) ninja graph: building the image
+        # directly aborts with "missing and no known rule to make it", and
+        # asking Soong for the module aborts with "unknown target
+        # 'zopflipng'". The optimizer is cosmetic (the Java generator already
+        # wrote valid PNGs and the rule tolerates optimizer failure), so point
+        # the variable at /bin/true. The 32 MiB size gate below still catches
+        # an oversize image.
+        sed -i 's#^zopflipng := .*#zopflipng := /bin/true#' build/make/core/Makefile
+        grep -n '^zopflipng :=' build/make/core/Makefile
         mka ${{ inputs.BUILD_TARGET }} -j$(nproc --all)
 
     - name: Verify output
