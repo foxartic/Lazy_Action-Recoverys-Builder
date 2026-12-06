@@ -137,6 +137,28 @@ jobs:
         ls -la "${{ inputs.DEVICE_PATH }}" | head -40
         echo "DEVICE_TREE_COMMIT=$(git -C "${{ inputs.DEVICE_PATH }}" rev-parse HEAD)" >> $GITHUB_ENV
 
+    - name: Provide cryptfshw HIDL interface
+      run: |
+        cd android-recovery
+        # libcryptfs_hw (pulled in by TW_INCLUDE_CRYPTO) links
+        # vendor.qti.hardware.cryptfshw@1.0, which lives in
+        # vendor/qcom/opensource/interfaces - a project the PBRP manifest
+        # does not sync - so Soong stubs its .toc rule with a hard failure
+        # ("module libcryptfs_hw missing dependencies:
+        # vendor.qti.hardware.cryptfshw@1.0"). Copy just the self-contained
+        # cryptfshw/ interface (depends only on android.hidl.base@1.0) from
+        # the LineageOS 18.1 interfaces tree, mirroring the ROM tree layout.
+        if [ ! -f vendor/qcom/opensource/interfaces/cryptfshw/1.0/Android.bp ]; then
+          rm -rf /tmp/qcom-interfaces
+          git clone --depth=1 -b lineage-18.1 \
+            https://github.com/LineageOS/android_vendor_qcom_opensource_interfaces \
+            /tmp/qcom-interfaces
+          mkdir -p vendor/qcom/opensource/interfaces
+          cp -r /tmp/qcom-interfaces/cryptfshw vendor/qcom/opensource/interfaces/cryptfshw
+        fi
+        test -f vendor/qcom/opensource/interfaces/cryptfshw/1.0/Android.bp
+        grep -n 'cryptfshw@1.0' vendor/qcom/opensource/interfaces/cryptfshw/1.0/Android.bp
+
     - name: Patch recovery ramdisk vendor overlay
       run: |
         cd android-recovery
