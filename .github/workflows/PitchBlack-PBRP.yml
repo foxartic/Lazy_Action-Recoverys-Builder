@@ -251,12 +251,14 @@ jobs:
             SIZE=$(stat -c %s "$P_OUT/$f.img")
             stat -c '%n %s bytes' "$P_OUT/$f.img"
             sha256sum "$P_OUT/$f.img"
+            BUILD_TARGET_NAME="$f"
             echo "BUILD_TARGET_NAME=$f" >> $GITHUB_ENV
             if [ "$f" = "recovery" ]; then
               echo "recovery partition is $PART_SIZE bytes; image is $SIZE bytes"
               if [ "$SIZE" -gt "$PART_SIZE" ]; then
                 echo "ERROR: recovery.img exceeds the real 32 MiB recovery partition and cannot be flashed"
                 echo "IMAGE_TOO_LARGE=1" >> $GITHUB_ENV
+                exit 1
               else
                 echo "OK: image fits ($((PART_SIZE - SIZE)) bytes headroom)"
               fi
