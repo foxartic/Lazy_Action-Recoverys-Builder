@@ -120,6 +120,17 @@ jobs:
         sudo apt-get install -y python2 || true
         mkdir -p ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ inputs.MANIFEST_BRANCH }}/kernel/asus
         git clone --depth 1 -b lineage-a11 https://github.com/foxartic/kernel_asus_Z01KD_1.git ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ inputs.MANIFEST_BRANCH }}/kernel/asus/Z01KD_1
+        # gcc-4.9 cross toolchains are not in the twrp-11 minimal manifest;
+        # fetch the exact LineageOS A11 revisions the ROM build uses.
+        mkdir -p ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ inputs.MANIFEST_BRANCH }}/prebuilts/gcc/linux-x86/aarch64 ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ inputs.MANIFEST_BRANCH }}/prebuilts/gcc/linux-x86/arm
+        git init -q ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ inputs.MANIFEST_BRANCH }}/prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9
+        git -C ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ inputs.MANIFEST_BRANCH }}/prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9 remote add origin https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9
+        git -C ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ inputs.MANIFEST_BRANCH }}/prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9 fetch -q --depth 1 origin be79a1c2ee1ff7a110b653a682c236979539acd2
+        git -C ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ inputs.MANIFEST_BRANCH }}/prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9 checkout -q FETCH_HEAD
+        git init -q ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ inputs.MANIFEST_BRANCH }}/prebuilts/gcc/linux-x86/arm/arm-linux-androideabi-4.9
+        git -C ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ inputs.MANIFEST_BRANCH }}/prebuilts/gcc/linux-x86/arm/arm-linux-androideabi-4.9 remote add origin https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9
+        git -C ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ inputs.MANIFEST_BRANCH }}/prebuilts/gcc/linux-x86/arm/arm-linux-androideabi-4.9 fetch -q --depth 1 origin da10d2bd65e2c57d338fb6bb712ff522ad4e34e7
+        git -C ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ inputs.MANIFEST_BRANCH }}/prebuilts/gcc/linux-x86/arm/arm-linux-androideabi-4.9 checkout -q FETCH_HEAD
 
     - name: Extracting variables from .mk file
       run: |
