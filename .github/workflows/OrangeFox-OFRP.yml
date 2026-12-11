@@ -33,6 +33,11 @@ on:
         - boot
         - recovery
         - vendorboot
+      KERNEL_SOURCE:
+        description: 'Clone foxartic kernel_asus_Z01KD_1 (lineage-a11) into kernel/asus/Z01KD_1 and build the kernel from source'
+        required: false
+        default: 'false'
+        type: boolean
       LDCHECK:
         description: 'Use LDCHECK'
         required: false
@@ -108,6 +113,13 @@ jobs:
         git clone ${{ inputs.DEVICE_TREE }} -b ${{ inputs.DEVICE_TREE_BRANCH }} ./device_tree
         cd device_tree
         echo "COMMIT_ID=$(git rev-parse HEAD)" >> $GITHUB_ENV
+
+    - name: Clone Kernel Source
+      if: inputs.KERNEL_SOURCE == 'true'
+      run: |
+        sudo apt-get install -y python2 || true
+        mkdir -p ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ inputs.MANIFEST_BRANCH }}/kernel/asus
+        git clone --depth 1 -b lineage-a11 https://github.com/foxartic/kernel_asus_Z01KD_1.git ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ inputs.MANIFEST_BRANCH }}/kernel/asus/Z01KD_1
 
     - name: Extracting variables from .mk file
       run: |
